@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lead & Newsletter Admin</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#fff; --dark:#0f172a; --accent:#e60012; --text:#111827; --muted:#64748b; --border:#e2e8f0; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding-bottom:60px; }
+    header { background:var(--dark); color:#fff; padding:13px 16px; display:flex; justify-content:space-between; align-items:center; }
+    header a { color:#fff; text-decoration:none; font-size:0.85rem; }
+    .container { max-width:720px; margin:0 auto; padding:14px; display:flex; flex-direction:column; gap:14px; }
+    .card { background:var(--card); border-radius:12px; padding:16px; border:1px solid var(--border); }
+    h2 { font-size:1.05rem; margin-bottom:10px; color:var(--dark); }
+    label { display:block; font-size:0.73rem; font-weight:700; margin:7px 0 3px; }
+    input, textarea { width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; font-size:0.84rem; background:#fff; }
+    .btn { background:var(--accent); color:#fff; border:none; padding:10px 14px; border-radius:20px; font-weight:700; font-size:0.84rem; cursor:pointer; margin-top:10px; }
+    .btn.sm { padding:5px 10px; font-size:0.74rem; margin-top:0; }
+    .btn.red { background:#dc2626; }
+    .btn.green { background:#16a34a; }
+    .tabs { display:flex; gap:6px; margin-bottom:8px; }
+    .tab { flex:1; padding:9px; border:1px solid var(--border); background:#fff; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.78rem; }
+    .tab.active { background:var(--dark); color:#fff; border-color:var(--dark); }
+    .row-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border); font-size:0.82rem; }
+    .row-item:last-child { border-bottom:none; }
+    .msg { font-size:0.8rem; color:#991b1b; margin-top:6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">← Landing Page</a>
+    <strong>Admin Panel</strong>
+    <span></span>
+  </header>
+  <div class="container" id="app"></div>
+
+  <script>
+    let creds = { email: '', password: '' };
+    let tab = 'subs';
+    let subscribers = [], magnets = [], newsletters = [];
+
+    function headers() {
+      return {
+        'Content-Type': 'application/json',
+        'X-Admin-Email': creds.email,
+        'X-Admin-Password': creds.password
+      };
+    }
+
+    async function loginAdmin() {
+      creds.email = document.getElementById('admEmail').value.trim();
+      creds.password = document.getElementById('admPass').value;
+      const res = await fetch('/api/admin/subscribers', { headers: headers() });
+      if (!res.ok) {
+        document.getElementById('loginMsg').textContent = 'Invalid admin email or password';
+        return;
+      }
+      await loadAdmin();
+    }
+
+    async function loadAdmin() {
+      const [sRes, mRes, nRes] = await Promise.all([
+        fetch('/api/admin/subscribers', { headers: headers() }),
+        fetch('/api/magnets'),
+        fetch('/api/newsletters')
+      ]);
+      subscribers = await sRes.json();
+      magnets = await mRes.json();
+      newsletters = await nRes.json();
+      render();
+    }
+
+    function setTab(t) { tab = t; render(); }
+
+    async function addMagnet() {
+      const payload = {
+        title: document.getElementById('mTitle').value.trim(),
+        subtitle: document.getElementById('mSub').value.trim(),
+        description: document.getElementById('mDesc').value.trim(),
+        guide_content: document.getElementById('mGuide').value.trim(),
+        cta_text: document.getElementById('mCta').value.trim() || 'Download Free Guide',
+        image_url: document.getElementById('mImg').value.trim()
+      };
+      const res = await fetch('/api/admin/magnets', { method: 'POST', headers: headers(), body: JSON.stringify(payload) });
+      if (res.ok) await loadAdmin(); else alert('Failed');
+    }
+
+    async function deleteMagnet(id) {
+      if (!confirm('Delete lead magnet?')) return;
+      await fetch(`/api/admin/magnets/${id}`, { method: 'DELETE', headers: headers() });
+      await loadAdmin();
+    }
+
+    async function addNewsletter() {
+      const payload = {
+        subject: document.getElementById('nSubj').value.trim(),
+        preview_text: document.getElementById('nPrev').value.trim(),
+        body: document.getElementById('nBody').value.trim()
+      };
+      const res = await fetch('/api/admin/newsletters', { method: 'POST', headers: headers(), body: JSON.stringify(payload) });
+      if (res.ok) await loadAdmin(); else alert('Failed');
+    }
+
+    async function deleteNewsletter(id) {
+      if (!confirm('Delete newsletter?')) return;
+      await fetch(`/api/admin/newsletters/${id}`, { method: 'DELETE', headers: headers() });
+      await loadAdmin();
+    }
+
+    function exportCSV() {
+      fetch('/api/admin/subscribers.csv', { headers: headers() })
+        .then(r => r.blob())
+        .then(blob => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'subscribers.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (!creds.email || !creds.password) {
+        app.innerHTML = `
+          <div class="card">
+            <h2>Admin Login</h2>
+            <label>Email</label><input id="admEmail" value="zedpowerinternet@gmail.com">
+            <label>Password</label><input id="admPass" type="password" placeholder="admin123">
+            <button class="btn" onclick="loginAdmin()">Login</button>
+            <div id="loginMsg" class="msg"></div>
+          </div>`;
+        return;
+      }
+
+      app.innerHTML = `
+        <div class="tabs">
+          <button class="tab ${tab === 'subs' ? 'active' : ''}" onclick="setTab('subs')">Subscribers (${subscribers.length})</button>
+          <button class="tab ${tab === 'magnets' ? 'active' : ''}" onclick="setTab('magnets')">Lead Magnets (${magnets.length})</button>
+          <button class="tab ${tab === 'newsletters' ? 'active' : ''}" onclick="setTab('newsletters')">Newsletters (${newsletters.length})</button>
+        </div>
+
+        ${tab === 'subs' ? `
+          <div class="card">
+            <h2>Subscribers / Leads</h2>
+            <button class="btn green" onclick="exportCSV()">⬇ Export CSV (for Mailchimp/Brevo)</button>
+            <div style="margin-top:12px;">
+              ${subscribers.length ? subscribers.map(s => `
+                <div class="row-item">
+                  <div>
+                    <strong>${s.name || 'No name'}</strong> — ${s.email}<br>
+                    <span style="color:#64748b;">${s.phone || 'No phone'} · Source: ${s.source}</span>
+                  </div>
+                </div>`).join('') : '<p style="color:#777;">No subscribers yet.</p>'}
+            </div>
+          </div>
+        ` : ''}
+
+        ${tab === 'magnets' ? `
+          <div class="card">
+            <h2>Add Lead Magnet</h2>
+            <label>Title</label><input id="mTitle">
+            <label>Subtitle</label><input id="mSub">
+            <label>Description</label><textarea id="mDesc" rows="2"></textarea>
+            <label>Free Guide Content (unlocked after signup)</label><textarea id="mGuide" rows="4"></textarea>
+            <label>CTA Button Text</label><input id="mCta" value="Download Free Checklist">
+            <label>Image URL</label><input id="mImg" placeholder="https://...">
+            <button class="btn" onclick="addMagnet()">Add Lead Magnet</button>
+          </div>
+          <div class="card">
+            <h2>Existing Magnets</h2>
+            ${magnets.map(m => `
+              <div class="row-item">
+                <div><strong>${m.title}</strong><br><span style="color:#64748b;">${m.downloads || 0} downloads</span></div>
+                <button class="btn red sm" onclick="deleteMagnet(${m.id})">Del</button>
+              </div>`).join('')}
+          </div>
+        ` : ''}
+
+        ${tab === 'newsletters' ? `
+          <div class="card">
+            <h2>Publish Newsletter Issue</h2>
+            <label>Subject</label><input id="nSubj">
+            <label>Preview Text</label><input id="nPrev">
+            <label>Body</label><textarea id="nBody" rows="4"></textarea>
+            <button class="btn" onclick="addNewsletter()">Publish Issue</button>
+          </div>
+          <div class="card">
+            <h2>Published Issues</h2>
+            ${newsletters.map(n => `
+              <div class="row-item">
+                <div><strong>${n.subject}</strong><br><span style="color:#64748b;">${n.preview_text || ''}</span></div>
+                <button class="btn red sm" onclick="deleteNewsletter(${n.id})">Del</button>
+              </div>`).join('')}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>

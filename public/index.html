@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Free Guide & Newsletter – Uganda Car & Business Insights</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#fff; --dark:#0f172a; --accent:#e60012; --green:#25D366; --text:#111827; --muted:#64748b; --border:#e2e8f0; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding-bottom:60px; }
+    header { background:#fff; border-bottom:3px solid var(--accent); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:20; }
+    .brand { font-weight:900; color:var(--dark); font-size:1.05rem; }
+    .brand span { color:var(--accent); }
+    .container { max-width:680px; margin:0 auto; padding:14px; }
+    .hero { background:linear-gradient(135deg,#0f172a,#7f1d1d); color:#fff; padding:26px 16px; text-align:center; }
+    .hero h1 { font-size:1.3rem; margin-bottom:8px; }
+    .hero p { font-size:0.85rem; color:#fecaca; }
+    .magnet-card { background:#fff; border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-bottom:16px; }
+    .magnet-card img { width:100%; height:170px; object-fit:cover; }
+    .magnet-body { padding:14px; }
+    .magnet-body h2 { font-size:1.08rem; margin-bottom:4px; }
+    .magnet-sub { font-size:0.82rem; color:var(--accent); font-weight:700; margin-bottom:8px; }
+    .magnet-desc { font-size:0.83rem; color:#475569; margin-bottom:10px; }
+    .form-row input { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; font-size:0.86rem; margin-bottom:8px; }
+    .btn-red { width:100%; background:var(--accent); color:#fff; border:none; padding:12px; border-radius:24px; font-weight:800; cursor:pointer; font-size:0.9rem; }
+    .btn-wa { width:100%; background:var(--green); color:#fff; border:none; padding:12px; border-radius:24px; font-weight:800; cursor:pointer; font-size:0.9rem; margin-top:8px; }
+    .guide-box { background:#f1f5f9; border:1px solid var(--border); border-radius:10px; padding:12px; font-size:0.84rem; white-space:pre-line; margin-top:10px; display:none; }
+    h2.section { font-size:1.05rem; margin:18px 0 10px; color:var(--dark); }
+    .nl-card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:10px; }
+    .nl-card h3 { font-size:0.95rem; margin-bottom:4px; }
+    .nl-preview { font-size:0.78rem; color:var(--muted); margin-bottom:6px; }
+    .nl-body { font-size:0.83rem; color:#374151; line-height:1.5; white-space:pre-line; }
+    footer { background:var(--dark); color:#94a3b8; text-align:center; padding:16px; font-size:0.75rem; margin-top:20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Uganda<span>Insights</span></div>
+    <a href="/admin.html" style="font-size:0.78rem;color:var(--dark);text-decoration:none;font-weight:700;">Admin</a>
+  </header>
+
+  <div class="hero">
+    <h1>Free Checklist + Weekly Uganda Business & Car Insights</h1>
+    <p>Get our free guide and practical email tips — no spam, unsubscribe anytime.</p>
+  </div>
+
+  <div class="container">
+    <div id="magnetsArea">Loading free guide...</div>
+
+    <h2 class="section">Latest Newsletter Issues</h2>
+    <div id="newslettersArea">Loading newsletter archive...</div>
+  </div>
+
+  <footer>
+    Uganda Insights · WhatsApp: <a href="https://wa.me/256769634226" style="color:#fff;text-decoration:none;">+256769634226</a>
+  </footer>
+
+  <script>
+    let currentMagnet = null;
+
+    async function subscribe(magnetId) {
+      const name = document.getElementById('subName').value.trim();
+      const email = document.getElementById('subEmail').value.trim();
+      const phone = document.getElementById('subPhone').value.trim();
+      if (!email) { alert('Please enter your email'); return; }
+
+      const res = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, phone, source: 'landing', magnet_id: magnetId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Subscribed! Your free guide is unlocked below.');
+        const mRes = await fetch(`/api/magnets/${magnetId}`);
+        const m = await mRes.json();
+        const box = document.getElementById('guideBox');
+        box.style.display = 'block';
+        box.textContent = m.guide_content || 'Thank you for subscribing!';
+      } else alert(data.error || 'Failed');
+    }
+
+    function sendWhatsApp() {
+      window.open('https://wa.me/256769634226?text=' + encodeURIComponent('Hello, I just downloaded the free checklist and want more help.'), '_blank');
+    }
+
+    async function init() {
+      const [mRes, nRes] = await Promise.all([fetch('/api/magnets'), fetch('/api/newsletters')]);
+      const magnets = await mRes.json();
+      const newsletters = await nRes.json();
+
+      currentMagnet = magnets[0] || null;
+      const area = document.getElementById('magnetsArea');
+      if (!currentMagnet) { area.innerHTML = '<p>No lead magnet yet.</p>'; }
+      else {
+        area.innerHTML = `
+          <div class="magnet-card">
+            ${currentMagnet.image_url ? `<img src="${currentMagnet.image_url}" alt="">` : ''}
+            <div class="magnet-body">
+              <h2>${currentMagnet.title}</h2>
+              <div class="magnet-sub">${currentMagnet.subtitle}</div>
+              <div class="magnet-desc">${currentMagnet.description}</div>
+              <div class="form-row">
+                <input id="subName" placeholder="Your Name (optional)">
+                <input id="subEmail" type="email" placeholder="Your Email *">
+                <input id="subPhone" placeholder="WhatsApp / Phone (optional)">
+              </div>
+              <button class="btn-red" onclick="subscribe(${currentMagnet.id})">${currentMagnet.cta_text}</button>
+              <button class="btn-wa" onclick="sendWhatsApp()">💬 Ask on WhatsApp (+256769634226)</button>
+              <div class="guide-box" id="guideBox"></div>
+            </div>
+          </div>`;
+      }
+
+      document.getElementById('newslettersArea').innerHTML = newsletters.map(n => `
+        <div class="nl-card">
+          <h3>${n.subject}</h3>
+          <div class="nl-preview">${n.preview_text || ''}</div>
+          <div class="nl-body">${n.body}</div>
+        </div>`).join('');
+    }
+    init();
+  </script>
+</body>
+</html>
